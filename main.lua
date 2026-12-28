@@ -666,7 +666,12 @@ end)
 UserInputService.InputChanged:Connect(function(i)
 	if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
 		local d = i.Position - dragStart
-		main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
+		local vp = Camera.ViewportSize
+		local halfW = main.AbsoluteSize.X * 0.5
+		local halfH = main.AbsoluteSize.Y * 0.5
+		local nx = math.clamp(startPos.X.Offset + d.X, halfW, vp.X - halfW)
+		local ny = math.clamp(startPos.Y.Offset + d.Y, halfH, vp.Y - halfH)
+		main.Position = UDim2.new(0.5, nx - vp.X * 0.5, 0.5, ny - vp.Y * 0.5)
 	end
 end)
 UserInputService.InputEnded:Connect(function(i)
@@ -677,9 +682,16 @@ end)
 
 local function updateScale()
 	local vp = Camera.ViewportSize
-	local s = math.min(1, vp.X * 0.9 / 620, vp.Y * 0.9 / 400)
-	uiScale.Scale = math.clamp(s, 0.4, 1)
+	local w = math.min(620, vp.X * 0.92)
+	local h = math.min(400, vp.Y * 0.85)
+	main.Size = UDim2.new(0, w, 0, h)
+	uiScale.Scale = 1
 	floatBtn.Size = UDim2.new(0, 54, 0, 54)
+	local halfW = w * 0.5
+	local halfH = h * 0.5
+	local px = math.clamp(main.Position.X.Offset + vp.X * 0.5, halfW, vp.X - halfW)
+	local py = math.clamp(main.Position.Y.Offset + vp.Y * 0.5, halfH, vp.Y - halfH)
+	main.Position = UDim2.new(0.5, px - vp.X * 0.5, 0.5, py - vp.Y * 0.5)
 end
 Camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
 updateScale()
