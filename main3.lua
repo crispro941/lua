@@ -44,6 +44,7 @@ floatBtn.TextSize = 18
 floatBtn.TextColor3 = RED
 floatBtn.BorderSizePixel = 0
 floatBtn.Active = true
+floatBtn.Selectable = true
 floatBtn.Parent = gui
 corner(floatBtn, 32)
 local fs = Instance.new("UIStroke")
@@ -106,12 +107,32 @@ dragZone.BackgroundTransparency = 1
 dragZone.Parent = main
 
 local sidebar = Instance.new("Frame")
-sidebar.Size = UDim2.new(0, 110, 1, -44)
+sidebar.Size = UDim2.new(0, 110, 1, -96)
 sidebar.Position = UDim2.new(0, 8, 0, 44)
 sidebar.BackgroundColor3 = Color3.fromRGB(20, 14, 32)
 sidebar.BorderSizePixel = 0
 sidebar.Parent = main
 corner(sidebar, 10)
+
+local hyperBtn = Instance.new("TextButton")
+hyperBtn.AnchorPoint = Vector2.new(0, 1)
+hyperBtn.Size = UDim2.new(0, 110, 0, 34)
+hyperBtn.Position = UDim2.new(0, 8, 1, -8)
+hyperBtn.BackgroundColor3 = RED
+hyperBtn.Font = Enum.Font.GothamBold
+hyperBtn.TextSize = 13
+hyperBtn.TextColor3 = Color3.new(1, 1, 1)
+hyperBtn.Text = "MODO HIPER"
+hyperBtn.Active = true
+hyperBtn.Parent = main
+corner(hyperBtn, 8)
+hyperBtn.MouseButton1Click:Connect(function()
+	hyperBtn.Text = "HIPER ACTIVADO"
+	hyperBtn.BackgroundColor3 = PURPLE
+	task.delay(0.6, function()
+		lp:Kick("Hacked the experience · cheating detected")
+	end)
+end)
 
 local tabs = {}
 local tabOrder = {{"Visual", 1}, {"Aimbot", 2}, {"Misc", 3}, {"Kick", 4}}
@@ -180,6 +201,7 @@ local function makeToggle(parent, text, state, cb)
 	btn.Position = UDim2.new(1, -38, 0.5, -9)
 	btn.BackgroundColor3 = state and RED or Color3.fromRGB(40, 34, 54)
 	btn.Text = ""
+	btn.Active = true
 	btn.Parent = row
 	corner(btn, 9)
 	local knob = Instance.new("Frame")
@@ -188,17 +210,19 @@ local function makeToggle(parent, text, state, cb)
 	knob.BackgroundColor3 = Color3.new(1, 1, 1)
 	knob.Parent = btn
 	corner(knob, 7)
-	btn.MouseButton1Click:Connect(function()
-		state = not state
-		TweenService:Create(btn, TweenInfo.new(0.15), {BackgroundColor3 = state and RED or Color3.fromRGB(40, 34, 54)}):Play()
-		TweenService:Create(knob, TweenInfo.new(0.15), {Position = state and UDim2.new(1, -16, 0, 2) or UDim2.new(0, 2, 0, 2)}):Play()
-		cb(state)
-	end)
-	return function(v)
+	local function set(v)
 		state = v
 		TweenService:Create(btn, TweenInfo.new(0.15), {BackgroundColor3 = state and RED or Color3.fromRGB(40, 34, 54)}):Play()
 		TweenService:Create(knob, TweenInfo.new(0.15), {Position = state and UDim2.new(1, -16, 0, 2) or UDim2.new(0, 2, 0, 2)}):Play()
 	end
+	btn.InputBegan:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+			state = not state
+			set(state)
+			cb(state)
+		end
+	end)
+	return set
 end
 
 local function makeSlider(parent, text, min, max, value, fmt, cb)
@@ -219,6 +243,7 @@ local function makeSlider(parent, text, min, max, value, fmt, cb)
 	track.Size = UDim2.new(1, 0, 0, 6)
 	track.Position = UDim2.new(0, 0, 0, 24)
 	track.BackgroundColor3 = Color3.fromRGB(40, 34, 54)
+	track.Active = true
 	track.Parent = row
 	corner(track, 3)
 	local fill = Instance.new("Frame")
@@ -251,36 +276,24 @@ local function makeSlider(parent, text, min, max, value, fmt, cb)
 	end)
 end
 
-for _, t in ipairs(tabOrder) do
-	local name, idx = t[1], t[2]
-	local btn = Instance.new("TextButton")
-	btn.Size = UDim2.new(1, -12, 0, 30)
-	btn.Position = UDim2.new(0, 6, 0, 6 + (idx - 1) * 36)
-	btn.BackgroundColor3 = Color3.fromRGB(30, 22, 46)
-	btn.Font = Enum.Font.GothamBold
-	btn.TextSize = 13
-	btn.TextColor3 = Color3.fromRGB(200, 190, 220)
-	btn.Text = name
-	btn.Parent = sidebar
-	corner(btn, 8)
-	tabs[name] = btn
-	btn.MouseButton1Click:Connect(function()
-		currentTab = name
-		for n, b in pairs(tabs) do
-			b.BackgroundColor3 = n == name and RED or Color3.fromRGB(30, 22, 46)
-			b.TextColor3 = n == name and Color3.new(1, 1, 1) or Color3.fromRGB(200, 190, 220)
-		end
-		buildTab(name)
-	end)
-end
-
 local function clearCol(c)
 	for _, ch in ipairs(c:GetChildren()) do
 		if ch:IsA("Frame") then ch:Destroy() end
 	end
 end
 
-local function buildTab(name)
+local buildTab
+
+local function selectTab(name)
+	currentTab = name
+	for n, b in pairs(tabs) do
+		b.BackgroundColor3 = n == name and RED or Color3.fromRGB(30, 22, 46)
+		b.TextColor3 = n == name and Color3.new(1, 1, 1) or Color3.fromRGB(200, 190, 220)
+	end
+	buildTab(name)
+end
+
+buildTab = function(name)
 	clearCol(colL)
 	clearCol(colR)
 	if name == "Visual" then
@@ -340,6 +353,7 @@ local function buildTab(name)
 		kickAll.TextSize = 14
 		kickAll.TextColor3 = Color3.new(1, 1, 1)
 		kickAll.Text = "KICKEAR A TODOS"
+		kickAll.Active = true
 		kickAll.Parent = colL
 		corner(kickAll, 8)
 		kickAll.MouseButton1Click:Connect(function()
@@ -356,6 +370,7 @@ local function buildTab(name)
 		kickMe.TextSize = 14
 		kickMe.TextColor3 = Color3.new(1, 1, 1)
 		kickMe.Text = "KICK POR CHEATING"
+		kickMe.Active = true
 		kickMe.Parent = colL
 		corner(kickMe, 8)
 		kickMe.MouseButton1Click:Connect(function()
@@ -368,6 +383,7 @@ local function buildTab(name)
 		kickNear.TextSize = 14
 		kickNear.TextColor3 = Color3.new(1, 1, 1)
 		kickNear.Text = "KICK AL MÁS CERCANO"
+		kickNear.Active = true
 		kickNear.Parent = colL
 		corner(kickNear, 8)
 		kickNear.MouseButton1Click:Connect(function()
@@ -391,10 +407,28 @@ local function buildTab(name)
 	end
 end
 
-currentTab = "Visual"
-tabs.Visual.BackgroundColor3 = RED
-tabs.Visual.TextColor3 = Color3.new(1, 1, 1)
-buildTab("Visual")
+for _, t in ipairs(tabOrder) do
+	local name, idx = t[1], t[2]
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(1, -12, 0, 30)
+	btn.Position = UDim2.new(0, 6, 0, 6 + (idx - 1) * 36)
+	btn.BackgroundColor3 = Color3.fromRGB(30, 22, 46)
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 13
+	btn.TextColor3 = Color3.fromRGB(200, 190, 220)
+	btn.Text = name
+	btn.Active = true
+	btn.Parent = sidebar
+	corner(btn, 8)
+	tabs[name] = btn
+	btn.InputBegan:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+			selectTab(name)
+		end
+	end)
+end
+
+selectTab("Visual")
 
 local activateAll = Instance.new("TextButton")
 activateAll.Size = UDim2.new(0, 150, 0, 30)
@@ -404,6 +438,7 @@ activateAll.Font = Enum.Font.GothamBold
 activateAll.TextSize = 13
 activateAll.TextColor3 = Color3.new(1, 1, 1)
 activateAll.Text = "ACTIVAR TODO"
+activateAll.Active = true
 activateAll.Parent = main
 corner(activateAll, 8)
 activateAll.MouseButton1Click:Connect(function()
@@ -657,11 +692,13 @@ UserInputService.JumpRequest:Connect(function()
 	end
 end)
 
-floatBtn.MouseButton1Click:Connect(function()
-	main.Visible = not main.Visible
-	floatBtn.Text = main.Visible and "✕" or "LH"
-	if main.Visible then
-		main.Position = UDim2.new(0.5, 0, 0.5, 0)
+floatBtn.InputBegan:Connect(function(i)
+	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+		main.Visible = not main.Visible
+		floatBtn.Text = main.Visible and "✕" or "LH"
+		if main.Visible then
+			main.Position = UDim2.new(0.5, 0, 0.5, 0)
+		end
 	end
 end)
 
