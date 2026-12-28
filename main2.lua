@@ -22,6 +22,8 @@ local gui = Instance.new("ScreenGui")
 gui.Name = "LucianoHub"
 gui.ResetOnSpawn = false
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.DisplayOrder = 999999
+gui.IgnoreGuiInset = true
 gui.Parent = lp:WaitForChild("PlayerGui")
 
 local function corner(f, r)
@@ -33,21 +35,29 @@ end
 
 local floatBtn = Instance.new("TextButton")
 floatBtn.AnchorPoint = Vector2.new(0, 1)
-floatBtn.Size = UDim2.new(0, 54, 0, 54)
-floatBtn.Position = UDim2.new(0, 14, 1, -14)
+floatBtn.Size = UDim2.new(0, 64, 0, 64)
+floatBtn.Position = UDim2.new(0, 12, 1, -12)
 floatBtn.BackgroundColor3 = Color3.fromRGB(12, 10, 20)
 floatBtn.Text = "LH"
 floatBtn.Font = Enum.Font.GothamBold
-floatBtn.TextSize = 15
+floatBtn.TextSize = 18
 floatBtn.TextColor3 = RED
 floatBtn.BorderSizePixel = 0
 floatBtn.Active = true
 floatBtn.Parent = gui
-corner(floatBtn, 27)
+corner(floatBtn, 32)
 local fs = Instance.new("UIStroke")
 fs.Color = PURPLE
-fs.Thickness = 2
+fs.Thickness = 3
 fs.Parent = floatBtn
+task.spawn(function()
+	while floatBtn.Parent do
+		TweenService:Create(fs, TweenInfo.new(0.8), {Transparency = 0}):Play()
+		task.wait(0.8)
+		TweenService:Create(fs, TweenInfo.new(0.8), {Transparency = 0.5}):Play()
+		task.wait(0.8)
+	end
+end)
 
 local main = Instance.new("Frame")
 main.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -649,6 +659,7 @@ end)
 
 floatBtn.MouseButton1Click:Connect(function()
 	main.Visible = not main.Visible
+	floatBtn.Text = main.Visible and "✕" or "LH"
 	if main.Visible then
 		main.Position = UDim2.new(0.5, 0, 0.5, 0)
 	end
@@ -686,7 +697,6 @@ local function updateScale()
 	local h = math.min(400, vp.Y * 0.85)
 	main.Size = UDim2.new(0, w, 0, h)
 	uiScale.Scale = 1
-	floatBtn.Size = UDim2.new(0, 54, 0, 54)
 	local halfW = w * 0.5
 	local halfH = h * 0.5
 	local px = math.clamp(main.Position.X.Offset + vp.X * 0.5, halfW, vp.X - halfW)
