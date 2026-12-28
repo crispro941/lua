@@ -14,6 +14,7 @@ local cfg = {
 	esp = true, aimbot = false, godmode = false, shield = false,
 	autoShield = true, autoKill = true, killThreshold = 30, shieldTime = 60,
 	fullbright = false, infJump = false, rainbow = false,
+	fly = false, flySpeed = 60, infAmmo = true,
 	fov = 120, smooth = 0.3, predict = 0.13, thickness = 2,
 	color = RED,
 }
@@ -97,7 +98,7 @@ subtitle.Font = Enum.Font.Gotham
 subtitle.TextSize = 11
 subtitle.TextColor3 = PURPLE
 subtitle.TextXAlignment = Enum.TextXAlignment.Left
-subtitle.Text = "Luciano Tapia · custom v10"
+subtitle.Text = "Luciano Tapia · custom v11"
 subtitle.Parent = main
 
 local dragZone = Instance.new("Frame")
@@ -135,7 +136,7 @@ hyperBtn.MouseButton1Click:Connect(function()
 end)
 
 local tabs = {}
-local tabOrder = {{"Visual", 1}, {"Aimbot", 2}, {"Misc", 3}, {"Kick", 4}}
+local tabOrder = {{"Visual", 1}, {"Aimbot", 2}, {"Misc", 3}, {"Extra", 4}, {"Info", 5}, {"Kick", 6}}
 local currentTab = nil
 
 local content = Instance.new("Frame")
@@ -276,9 +277,28 @@ local function makeSlider(parent, text, min, max, value, fmt, cb)
 	end)
 end
 
+local function makeActionBtn(parent, text, color, cb)
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(1, 0, 0, 32)
+	btn.BackgroundColor3 = color
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 13
+	btn.TextColor3 = Color3.new(1, 1, 1)
+	btn.Text = text
+	btn.Active = true
+	btn.Parent = parent
+	corner(btn, 8)
+	btn.InputBegan:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+			cb()
+		end
+	end)
+	return btn
+end
+
 local function clearCol(c)
 	for _, ch in ipairs(c:GetChildren()) do
-		if ch:IsA("Frame") then ch:Destroy() end
+		if ch:IsA("Frame") or ch:IsA("TextButton") then ch:Destroy() end
 	end
 end
 
@@ -291,6 +311,45 @@ local function selectTab(name)
 		b.TextColor3 = n == name and Color3.new(1, 1, 1) or Color3.fromRGB(200, 190, 220)
 	end
 	buildTab(name)
+end
+
+local flyVel, flyGy
+
+local function stopFly()
+	if flyVel then flyVel:Destroy() flyVel = nil end
+	if flyGy then flyGy:Destroy() flyGy = nil end
+	local char = lp.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum then hum.PlatformStand = false end
+end
+
+local function startFly()
+	local char = lp.Character
+	if not char then return end
+	local root = char:FindFirstChild("HumanoidRootPart")
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	if not root then return end
+	stopFly()
+	flyVel = Instance.new("BodyVelocity")
+	flyVel.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+	flyVel.Velocity = Vector3.zero
+	flyVel.Parent = root
+	flyGy = Instance.new("BodyGyro")
+	flyGy.MaxTorque = Vector3.new(9e9, 9e9, 9e9)
+	flyGy.P = 9e4
+	flyGy.CFrame = root.CFrame
+	flyGy.Parent = root
+	if hum then hum.PlatformStand = true end
+end
+
+local function teleportTo(target)
+	local char = lp.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local tChar = target.Character
+	local tRoot = tChar and tChar:FindFirstChild("HumanoidRootPart")
+	if root and tRoot then
+		root.CFrame = tRoot.CFrame * CFrame.new(0, 0, 3)
+	end
 end
 
 buildTab = function(name)
@@ -345,52 +404,105 @@ buildTab = function(name)
 		toggleSetters.autoKill = makeToggle(colL, "MATAR AL BAJAR", cfg.autoKill, function(v) cfg.autoKill = v end)
 		toggleSetters.infJump = makeToggle(colL, "SALTO INFINITO", cfg.infJump, function(v) cfg.infJump = v end)
 		makeSlider(colR, "UMBRAL MATAR %", 5, 90, cfg.killThreshold, function(v) return v .. "%" end, function(v) cfg.killThreshold = v end)
+		makeActionBtn(colR, "MATAR AL MÁS CERCANO", PURPLE, function()
+			local myRoot = lp.Character and lp.Character:FindFirstChild("HumanoidRootPart")
+			if not myRoot then return end
+			local best, bestDist = nil, math.huge
+			for _, p in ipairs(cached) do
+				local c = p.Character
+				local r = c and c:FindFirstChild("HumanoidRootPart")
+				local h = c and c:FindFirstChildOfClass("Humanoid")
+				if r and h and h.Health > 0 then
+					local dd = (r.Position - myRoot.Position).Magnitude
+					if dd < bestDist then
+						bestDist = dd
+						best = h
+					end
+				end
+			end
+			if best then best.Health = 0 end
+		end)
+	elseif name == "Extra" then
+		toggleSetters.fly = makeToggle(colL, "FLY", cfg.fly, function(v)
+			cfg.fly = v
+			if v then startFly() else stopFly() end
+		end)
+		makeSlider(colL, "VELOCIDAD FLY", 10, 300, cfg.flySpeed, function(v) return v .. "" end, function(v) cfg.flySpeed = v end)
+		toggleSetters.infAmmo = makeToggle(colL, "BALAS INFINITAS", cfg.infAmmo, function(v) cfg.infAmmo = v end)
+		makeActionBtn(colL, "TP A TODOS (UNO POR UNO)", RED, function()
+			for _, p in ipairs(cached) do
+				if p.Character then teleportTo(p) task.wait(0.4) end
+			end
+		end)
+		local tpHeader = Instance.new("TextLabel")
+		tpHeader.Size = UDim2.new(1, 0, 0, 18)
+		tpHeader.BackgroundTransparency = 1
+		tpHeader.Font = Enum.Font.GothamBold
+		tpHeader.TextSize = 12
+		tpHeader.TextColor3 = PURPLE
+		tpHeader.TextXAlignment = Enum.TextXAlignment.Left
+		tpHeader.Text = "TELEPORTE A JUGADOR"
+		tpHeader.Parent = colR
+		for _, p in ipairs(cached) do
+			makeActionBtn(colR, "TP a " .. p.Name, Color3.fromRGB(60, 40, 90), function()
+				if p.Character then teleportTo(p) end
+			end)
+		end
+	elseif name == "Info" then
+		local infoHeader = Instance.new("TextLabel")
+		infoHeader.Size = UDim2.new(1, 0, 0, 18)
+		infoHeader.BackgroundTransparency = 1
+		infoHeader.Font = Enum.Font.GothamBold
+		infoHeader.TextSize = 12
+		infoHeader.TextColor3 = PURPLE
+		infoHeader.TextXAlignment = Enum.TextXAlignment.Left
+		infoHeader.Text = "INFO DE JUGADORES"
+		infoHeader.Parent = colL
+		local infoLabel = Instance.new("TextLabel")
+		infoLabel.Size = UDim2.new(1, 0, 0, 200)
+		infoLabel.BackgroundTransparency = 1
+		infoLabel.Font = Enum.Font.Gotham
+		infoLabel.TextSize = 11
+		infoLabel.TextColor3 = Color3.fromRGB(230, 225, 240)
+		infoLabel.TextXAlignment = Enum.TextXAlignment.Left
+		infoLabel.TextYAlignment = Enum.TextYAlignment.Top
+		infoLabel.TextWrapped = true
+		infoLabel.Text = "cargando..."
+		infoLabel.Parent = colL
+		task.spawn(function()
+			while currentTab == "Info" and infoLabel.Parent do
+				local lines = {}
+				for _, p in ipairs(cached) do
+					local char = p.Character
+					local hum = char and char:FindFirstChildOfClass("Humanoid")
+					local root = char and char:FindFirstChild("HumanoidRootPart")
+					local dist = "?"
+					if root and lp.Character then
+						local r = lp.Character:FindFirstChild("HumanoidRootPart")
+						if r then dist = math.floor((r.Position - root.Position).Magnitude) .. " m" end
+					end
+					lines[#lines + 1] = p.Name .. "  |  vida: " .. (hum and math.floor(hum.Health) or "?") .. "/" .. (hum and math.floor(hum.MaxHealth) or "?") .. "  |  dist: " .. dist .. "  |  equipo: " .. (p.Team and p.Team.Name or "sin equipo")
+				end
+				infoLabel.Text = table.concat(lines, "\n")
+				task.wait(0.5)
+			end
+		end)
 	elseif name == "Kick" then
-		local kickAll = Instance.new("TextButton")
-		kickAll.Size = UDim2.new(1, 0, 0, 36)
-		kickAll.BackgroundColor3 = RED
-		kickAll.Font = Enum.Font.GothamBold
-		kickAll.TextSize = 14
-		kickAll.TextColor3 = Color3.new(1, 1, 1)
-		kickAll.Text = "KICKEAR A TODOS"
-		kickAll.Active = true
-		kickAll.Parent = colL
-		corner(kickAll, 8)
-		kickAll.MouseButton1Click:Connect(function()
+		makeActionBtn(colL, "KICKEAR A TODOS", RED, function()
 			for _, p in ipairs(Players:GetPlayers()) do
 				if p ~= lp then
 					p:Kick("Hacked the experience · Luciano Tapia")
 				end
 			end
 		end)
-		local kickMe = Instance.new("TextButton")
-		kickMe.Size = UDim2.new(1, 0, 0, 36)
-		kickMe.BackgroundColor3 = PURPLE
-		kickMe.Font = Enum.Font.GothamBold
-		kickMe.TextSize = 14
-		kickMe.TextColor3 = Color3.new(1, 1, 1)
-		kickMe.Text = "KICK POR CHEATING"
-		kickMe.Active = true
-		kickMe.Parent = colL
-		corner(kickMe, 8)
-		kickMe.MouseButton1Click:Connect(function()
+		makeActionBtn(colL, "KICK POR CHEATING", PURPLE, function()
 			lp:Kick("Hacked the experience · cheating detected")
 		end)
-		local kickNear = Instance.new("TextButton")
-		kickNear.Size = UDim2.new(1, 0, 0, 36)
-		kickNear.BackgroundColor3 = Color3.fromRGB(120, 0, 200)
-		kickNear.Font = Enum.Font.GothamBold
-		kickNear.TextSize = 14
-		kickNear.TextColor3 = Color3.new(1, 1, 1)
-		kickNear.Text = "KICK AL MÁS CERCANO"
-		kickNear.Active = true
-		kickNear.Parent = colL
-		corner(kickNear, 8)
-		kickNear.MouseButton1Click:Connect(function()
+		makeActionBtn(colL, "KICK AL MÁS CERCANO", Color3.fromRGB(120, 0, 200), function()
 			local myRoot = lp.Character and lp.Character:FindFirstChild("HumanoidRootPart")
 			if not myRoot then return end
 			local best, bestDist = nil, math.huge
-			for _, p in ipairs(Players:GetPlayers()) do
+			for _, p in ipairs(cached) do
 				if p ~= lp and p.Character then
 					local r = p.Character:FindFirstChild("HumanoidRootPart")
 					if r then
@@ -451,6 +563,7 @@ activateAll.MouseButton1Click:Connect(function()
 	cfg.autoKill = true
 	cfg.infJump = true
 	cfg.fullbright = true
+	cfg.infAmmo = true
 	Lighting.Ambient = Color3.fromRGB(178, 178, 178)
 	Lighting.Brightness = 2
 	Lighting.OutdoorAmbient = Color3.fromRGB(178, 178, 178)
@@ -468,6 +581,7 @@ activateAll.MouseButton1Click:Connect(function()
 	if toggleSetters.autoKill then toggleSetters.autoKill(true) end
 	if toggleSetters.infJump then toggleSetters.infJump(true) end
 	if toggleSetters.fullbright then toggleSetters.fullbright(true) end
+	if toggleSetters.infAmmo then toggleSetters.infAmmo(true) end
 	activateAll.Text = "TODO ACTIVADO"
 	task.delay(1.5, function() activateAll.Text = "ACTIVAR TODO" end)
 end)
@@ -588,6 +702,22 @@ RunService.RenderStepped:Connect(function()
 			mouse.Position = Vector2.new(cur.X + (goal.X - cur.X) * cfg.smooth, cur.Y + (goal.Y - cur.Y) * cfg.smooth)
 		end
 	end
+	if cfg.fly and flyVel and flyGy then
+		local char = lp.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if root then
+			local dir = Camera.CFrame.LookVector
+			local move = Vector3.zero
+			if UserInputService:IsKeyDown(Enum.KeyCode.W) then move = move + dir end
+			if UserInputService:IsKeyDown(Enum.KeyCode.S) then move = move - dir end
+			if UserInputService:IsKeyDown(Enum.KeyCode.A) then move = move - Camera.CFrame.RightVector end
+			if UserInputService:IsKeyDown(Enum.KeyCode.D) then move = move + Camera.CFrame.RightVector end
+			if UserInputService:IsKeyDown(Enum.KeyCode.Space) then move = move + Vector3.new(0, 1, 0) end
+			if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then move = move - Vector3.new(0, 1, 0) end
+			flyVel.Velocity = move.Magnitude > 0 and move.Unit * cfg.flySpeed or Vector3.zero
+			flyGy.CFrame = Camera.CFrame
+		end
+	end
 	if cfg.rainbow then
 		cfg.color = Color3.fromHSV((now * 0.3) % 1, 1, 1)
 	end
@@ -684,6 +814,31 @@ task.spawn(function()
 	end
 end)
 
+task.spawn(function()
+	while true do
+		task.wait(0.2)
+		if cfg.infAmmo then
+			local char = lp.Character
+			if char then
+				for _, tool in ipairs(char:GetChildren()) do
+					if tool:IsA("Tool") then
+						for _, v in ipairs(tool:GetDescendants()) do
+							if (v:IsA("NumberValue") or v:IsA("IntValue")) and (v.Name:lower():find("ammo") or v.Name:lower():find("bullet") or v.Name:lower():find("clip")) then
+								if v:GetAttribute("max") then
+									v.Value = v:GetAttribute("max")
+								else
+									v:SetAttribute("max", v.Value)
+									v.Value = v:GetAttribute("max")
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+end)
+
 UserInputService.JumpRequest:Connect(function()
 	if cfg.infJump then
 		local char = lp.Character
@@ -754,6 +909,10 @@ end
 lp.CharacterAdded:Connect(function()
 	task.wait(0.5)
 	applyGod()
+	if cfg.fly then
+		task.wait(0.5)
+		startFly()
+	end
 end)
 applyGod()
 
